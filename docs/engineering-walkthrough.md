@@ -41,4 +41,12 @@ The HR fixture uploads “Leave is 14 days.” The query “How much leave?” r
 
 `benchmark/metrics_collector.py` fetches each experiment via compare instead of filtering one global page. Missing, duplicate, unfinished or foreign details invalidate collection. A 101-row regression checks the all-timeout case. `benchmark/report_generator.py`, `charts.py` in that directory and `benchmark/config.py` route new reports to a unique directory and remove simulated cost charts. Historical files remain as evidence of the old behavior.
 
-`../frontend/lib/api.ts` supplies one build-time API origin for the existing screens. `../frontend/Dockerfile` uses npm ci. `Dockerfile` installs locked main dependencies and starts Uvicorn. `../docker-compose.yml` supplies storage, PostgreSQL 16 with vector and optional Redis. Docker ignore files exclude local environments and uploads. A successful build checks routes and types but does not simulate browser interaction.
+`../frontend/lib/api.ts` supplies one build-time API origin for the existing screens. `../frontend/Dockerfile` uses npm ci. `Dockerfile` exports the main lock in a separate stage, substitutes a hash-pinned matching CPU PyTorch wheel on x86_64, verifies runtime dependencies and starts Uvicorn. `../docker-compose.yml` supplies storage, PostgreSQL 16 with vector and optional Redis. Docker ignore files exclude local environments and uploads. A successful build checks routes and types but does not simulate browser interaction.
+
+## 6. Interview rehearsal after 4be7de2
+
+Run [the demo loader](interview-demo-guide.md) in its own process. It uses HTTPX ASGITransport with the configured application database. Both documents take the upload path. Each task previews the real ranking before experiment creation. LiteProvider.generate is patched inside the loader and a second mock blocks unexpected LiteLLM calls. The generator selects a canned answer from context. The mock judge assigns 85 to the approximate answer and 95 otherwise. Each run reports ten fixture tokens. The loader rejects missing retrieval, unfinished runs, absent traces or unexpected scores.
+
+Open the printed comparison URL in the frontend. The server reads the same persisted rows over HTTP. Use the printed API paths to distinguish retrieved text from the trace, which records counts. A repeat adds records. It cannot resume a partial seed.
+
+Compose waits for PostgreSQL readiness before starting the API and for API health before starting Next.js. Redis starts alongside PostgreSQL and remains optional for retrieval. The API health endpoint reports process availability. Check the actual schema with Alembic and use a retrieval request to exercise database and encoder access.

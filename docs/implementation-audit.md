@@ -1,4 +1,23 @@
-# Implementation audit at 6fe77cb5e54db22eb7345d4657c62905779e0ff5
+# Implementation audit
+
+## Final local review from 4be7de2
+
+On 2026-12-26 the feature branch matched the remote at 4be7de2. The [cleanup inventory](repository-structure.md) and [interview guide](interview-demo-guide.md) cover the changes since then. Earlier findings below are historical.
+
+| Check | Observed result |
+|---|---|
+| Native backend | Windows Python 3.12, Poetry 2.4.1, 61 passed in 181.88 seconds with no skips. Includes real cached MiniLM, mock providers, conditional graph paths, duplicate claim rejection, failure and retry bounds, experiment aggregation, report generation and live storage. No concurrency stress test |
+| PostgreSQL 16.16 and pgvector 1.0.0 | Windows asyncpg upgrade to run_trace, insert eight JSON fixtures, upgrade to head. All eight original texts matched. Parallel, orthogonal and opposite scored 1, 0 and -1. Zero, short, object, JSON null and different model produced null vectors. Separate empty database upgraded to head with Linux psycopg. Native psycopg async failed on Windows ProactorEventLoop |
+| Redis 7 | Live cache reuse, checksum and World changes, two-second expiration and re-encoding passed. With the Redis service stopped, HTTP retrieval returned the 15-minute policy. A pending DNS error was logged at shutdown after this outage. Post-restart retrieval agreed |
+| Frontend | Node 22.24.0, npm ci, tsc, Next lint and production build passed. Existing dependency warnings include Next 14.2.30 security notice and deprecated ESLint. React hook warnings remain for fetchExperiment and fetchModels |
+| Containers | Docker Engine 29.10.2 and Compose 5.8.1. Both images built. All services healthy, /docs and /health accessible, stop and up preserved two uploaded files and a seven-stage trace. Reused a downloaded MiniLM snapshot in the model volume. Cold model download inside Docker was not tested |
+| Demo | Repeated SQLite and PostgreSQL seeds produced four completed fixture runs per invocation. Playwright with headless Microsoft Edge opened Worlds, Documents, Tasks, Test Retrieval, Experiments, View Comparison and evaluation runs on Docker. Both comparison rows appeared without page exceptions |
+| Resource samples | Docker stats idle after a rehearsal showed backend 245.3 MiB at 0.18% CPU, frontend 47.03 MiB at 0%, PostgreSQL 26.04 MiB at 0.03% and Redis 5.336 MiB at 0.49%. A separate offline demo.py process in the backend container took 8.51 seconds elapsed, 9.81 user and 1.34 system CPU seconds with 731712 KiB peak RSS via resource.getrusage. Includes imports, loading cached weights, ingestion and four mocked evaluations. Single samples exclude Docker Desktop overhead |
+| Remaining debt | Ruff reports 522 findings. Strict mypy stops on duplicate config.settings module paths. No authenticated deployment, paid calls, live benchmark, exhaustive browser coverage or load test. Resolve dependency advisories before external deployment |
+
+The original Linux dependency path included CUDA packages. The revised x86_64 build exports hashed dependencies and checks the matching CPU wheel. Separating Poetry from the runtime fixed an observed packaging version conflict. Other architectures were not exercised. The project remains scoped to local demonstrations.
+
+## Historical baseline at 6fe77cb5e54db22eb7345d4657c62905779e0ff5
 
 Clean main before branching. The last merges added experiments, prompt comparison and benchmarking. The README and planning documents describe a broader target than the application implements.
 

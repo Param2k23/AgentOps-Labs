@@ -18,6 +18,10 @@ flowchart LR
  Graph --> SQL
 ```
 
+## Interview quick start
+
+Follow the [demo guide](docs/interview-demo-guide.md) for Docker or SQLite and the [repository map](docs/repository-structure.md) for code navigation. The demo creates two synthetic policies and four traced evaluations. MiniLM runs locally. Generation, judge scores and token counts are scripted. Normal application execution still uses providers.
+
 ## Run locally
 
 Use Python 3.12, Poetry 2 and Node 20. Start in the repository root. The default database is SQLite under backend. Back up existing databases and uploads before upgrades.
@@ -27,7 +31,8 @@ cd backend
 poetry env use 3.12
 poetry install --no-root
 poetry run alembic upgrade head
-poetry run uvicorn main:app --reload
+poetry run python demo.py
+poetry run uvicorn main:app
 ```
 
 In another terminal from the root run
@@ -35,7 +40,8 @@ In another terminal from the root run
 ```sh
 cd frontend
 npm ci
-npm run dev
+npm run build
+npm run start
 ```
 
 Open [the app](http://localhost:3000) or [interactive API docs](http://localhost:8000/docs). First embedding use needs the all-MiniLM-L6-v2 weights. To populate the local cache before offline tests run from backend
@@ -65,13 +71,16 @@ Use process variables or an ignored backend/.env for native execution. Compose r
 For fresh infrastructure use a distinct Compose project. Wait for pg_isready to succeed before migration. The API container does not automatically modify a database.
 
 ```sh
-docker compose -p agentlabdev up -d postgres redis
-docker compose -p agentlabdev exec postgres pg_isready -U agentlab
-docker compose -p agentlabdev run --rm --build backend alembic upgrade head
-docker compose -p agentlabdev up --build backend frontend
+docker compose -p agentlabdev up -d --wait postgres redis
+docker compose -p agentlabdev build
+docker compose -p agentlabdev run --rm backend alembic upgrade head
+docker compose -p agentlabdev up -d --wait
+docker compose -p agentlabdev exec backend python demo.py
 ```
 
 PostgreSQL 16 needs the vector extension available and permission to enable it. For existing Alpine clusters, test a backup restore into a fresh compatible pgvector cluster before switching images. Keep original volumes. The repaired 6c61bde8544f creates missing experiment objects on fresh upgrades. If a database was stamped past this revision with missing tables, reconcile it on a restored copy first. See [migration and recovery notes](docs/engineering-walkthrough.md).
+
+Compose publishes ports on loopback. Use `docker compose -p agentlabdev stop` after runs finish. Reuse the same project for the database, uploads and Hugging Face cache. Each optional demo invocation adds another tagged World. Use a separate demo database to keep synthetic scores out of real comparisons.
 
 ## API walkthrough
 
