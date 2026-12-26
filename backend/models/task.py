@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.base import BaseModel
 
 if TYPE_CHECKING:
+    from models.document import Document
     from models.evaluation_run import EvaluationRun
     from models.world import World
     from models.experiment import Experiment

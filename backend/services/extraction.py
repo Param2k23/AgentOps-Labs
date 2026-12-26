@@ -30,7 +30,7 @@ class ExtractionService:
                 logger.warning(f"Unsupported content_type: {content_type}")
                 return None
         except Exception as e:
-            logger.error(f"Error extracting text from {file_path}: {e}")
+            logger.error("Extraction failed (%s)",type(e).__name__)
             return None
 
     @staticmethod

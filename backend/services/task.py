@@ -28,7 +28,7 @@ class TaskService:
             raise NotFoundException(detail="World not found.")
             
         document = await self.document_repository.get(data.document_id)
-        if not document:
+        if not document or document.world_id != data.world_id:
             raise NotFoundException(detail="Document not found.")
         
         task = await self.task_repository.create(**data.model_dump())

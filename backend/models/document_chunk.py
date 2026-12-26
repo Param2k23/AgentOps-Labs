@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import ForeignKey, Index, Integer, Text, JSON, String, DateTime
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import FetchedValue,ForeignKey, Index, Integer, Text, JSON, String, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import BaseModel
@@ -44,6 +45,7 @@ class DocumentChunk(BaseModel):
         nullable=True,
         doc="The vector embedding of the chunk text, stored as a JSON array.",
     )
+    embedding_vector: Mapped[list[float] | None] = mapped_column(Vector(384).with_variant(JSON(), 'sqlite'),server_default=FetchedValue(),server_onupdate=FetchedValue(),deferred=True)
     embedding_model: Mapped[str] = mapped_column(
         String(255),
         nullable=True,

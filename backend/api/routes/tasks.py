@@ -85,7 +85,7 @@ from core.exceptions import BadRequestException
 @router.get("/{task_id}/retrieval", status_code=status.HTTP_200_OK)
 async def retrieve_task_chunks(
     task_id: uuid.UUID,
-    top_k: int = Query(3, description="Number of chunks to retrieve"),
+    top_k: int = Query(3, ge=1, le=100, description="Number of chunks to retrieve"),
     service: RetrievalService = Depends(get_retrieval_service),
 ) -> Any:
     """Retrieve top chunks for a task."""

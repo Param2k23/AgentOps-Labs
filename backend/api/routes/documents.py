@@ -59,11 +59,8 @@ async def upload_document(
         # Automatically chunk and embed the document
         try:
             await retrieval_service.chunk_document(document.id, chunk_size=500)
-        except Exception as chunk_err:
-            # We still return the document but log the error or perhaps return a warning?
-            # For this prototype, we'll just print it. The document itself was uploaded.
-            print(f"Background chunking failed: {chunk_err}")
-            
+        except Exception:
+            raise HTTPException(503,detail=f"Document {document.id} saved. Rebuild chunks before evaluation.") from None
         return document
     except NotFoundException as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=e.detail)
@@ -121,7 +118,7 @@ async def reindex_all_chunks(
 @router.post("/{document_id}/chunks/rebuild", status_code=status.HTTP_200_OK)
 async def rebuild_document_chunks(
     document_id: uuid.UUID,
-    chunk_size: int = Query(500, description="Size of chunks in characters"),
+    chunk_size: int = Query(500, ge=1, le=50000, description="Size of chunks in characters"),
     service: RetrievalService = Depends(get_retrieval_service),
 ) -> Any:
     """Rebuild chunks for a document."""

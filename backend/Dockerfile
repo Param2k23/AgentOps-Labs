@@ -1,16 +1,8 @@
 FROM python:3.12-slim
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
 WORKDIR /app
-
-RUN pip install --no-cache-dir poetry
-
-COPY pyproject.toml ./
-
-RUN poetry install --no-root --only dev --no-interaction
-
+ENV POETRY_VIRTUALENVS_CREATE=false PYTHONDONTWRITEBYTECODE=1
+RUN pip install --no-cache-dir poetry==2.4.1
+COPY pyproject.toml poetry.lock ./
+RUN poetry install --only main --no-root --no-interaction
 COPY . ./
-
-CMD ["poetry", "run", "python", "-c", "print('Enterprise Agent Lab backend scaffold ready')"]
+CMD ["uvicorn","main:app","--host","0.0.0.0","--port","8000"]

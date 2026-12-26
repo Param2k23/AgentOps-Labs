@@ -1,8 +1,17 @@
+from functools import lru_cache
+from threading import Lock
 import numpy as np
 from typing import List
 import logging
 
 logger = logging.getLogger(__name__)
+
+_load_lock=Lock()
+
+@lru_cache(maxsize=2)
+def load_encoder(model_name:str):
+    from sentence_transformers import SentenceTransformer
+    return SentenceTransformer(model_name)
 
 class EmbeddingService:
     """Service responsible for generating semantic embeddings using sentence-transformers.
@@ -18,9 +27,8 @@ class EmbeddingService:
     def model(self):
         # Lazy load to avoid slowing down startup if embeddings aren't used
         if self._model is None:
-            from sentence_transformers import SentenceTransformer
-            logger.info(f"Loading SentenceTransformer model: {self.model_name}")
-            self._model = SentenceTransformer(self.model_name)
+            with _load_lock:
+                self._model = load_encoder(self.model_name)
         return self._model
 
     def generate_embedding(self, text: str) -> List[float]:

@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     
+    redis_url: str | None = None
+    cache_ttl: int = Field(900,gt=0)
+    max_upload_bytes: int = Field(10*1024*1024,gt=0)
     # Upload directory
     upload_dir: str = Field(default="storage/uploads", alias="UPLOAD_DIR")
     
