@@ -1,26 +1,67 @@
 import json
 import logging
-from typing import Dict, Any, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field, ValidationError
 
 from services.llm import LLMService
 
 logger = logging.getLogger(__name__)
 
+
 class JudgeParsingException(Exception):
     """Exception raised when the Judge output cannot be parsed into the expected JSON schema."""
+
     pass
 
+
 class JudgeResult(BaseModel):
-    accuracy: float = Field(..., ge=0, le=100, description="Score between 0 and 100 representing correctness.")
-    groundedness: float = Field(..., ge=0, le=100, description="Score between 0 and 100 for how well response is supported by context.")
-    citation_score: float = Field(..., ge=0, le=100, description="Score between 0 and 100 for correct citation usage.")
-    retrieval_score: float = Field(..., ge=0, le=100, description="Score between 0 and 100 for quality of retrieved context.")
-    hallucination_score: float = Field(..., ge=0, le=100, description="Score representing absence of hallucinations (100 = no hallucination, 0 = completely fabricated).")
-    tool_success: float = Field(..., ge=0, le=100, description="Score between 0 and 100 for tool execution success.")
-    overall_score: float = Field(..., ge=0, le=100, description="Aggregate overall score between 0 and 100.")
-    feedback: str = Field(..., description="Detailed textual feedback explaining the scores.")
-    reasoning: Optional[str] = Field(default=None, description="Step-by-step reasoning for the assigned scores.")
+    accuracy: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Score between 0 and 100 representing correctness.",
+    )
+    groundedness: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Score between 0 and 100 for how well response is supported by context.",
+    )
+    citation_score: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Score between 0 and 100 for correct citation usage.",
+    )
+    retrieval_score: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Score between 0 and 100 for quality of retrieved context.",
+    )
+    hallucination_score: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Score representing absence of hallucinations (100 = no hallucination, 0 = completely fabricated).",
+    )
+    tool_success: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Score between 0 and 100 for tool execution success.",
+    )
+    overall_score: float = Field(
+        ..., ge=0, le=100, description="Aggregate overall score between 0 and 100."
+    )
+    feedback: str = Field(
+        ..., description="Detailed textual feedback explaining the scores."
+    )
+    reasoning: str | None = Field(
+        default=None, description="Step-by-step reasoning for the assigned scores."
+    )
+
 
 class JudgeService:
     """Service to evaluate generated responses using an LLM-as-a-judge."""
@@ -32,13 +73,13 @@ class JudgeService:
         self,
         task_title: str,
         task_description: str,
-        chunks: List[str],
+        chunks: list[str],
         ground_truth: str | None,
         rubric: str | None,
-        generated_response: str
+        generated_response: str,
     ) -> str:
         context_str = "\n\n".join(chunks) if chunks else "No relevant context provided."
-        
+
         prompt = (
             "You are an expert AI judge evaluating a generated response against a specific task.\n\n"
             f"### Task Title:\n{task_title}\n\n"
@@ -104,15 +145,15 @@ class JudgeService:
             "\n"
             "The JSON schema must exactly be:\n"
             "{\n"
-            "  \"accuracy\": number,\n"
-            "  \"groundedness\": number,\n"
-            "  \"citation_score\": number,\n"
-            "  \"retrieval_score\": number,\n"
-            "  \"hallucination_score\": number,\n"
-            "  \"tool_success\": number,\n"
-            "  \"overall_score\": number,\n"
-            "  \"feedback\": \"...\",\n"
-            "  \"reasoning\": \"...\"\n"
+            '  "accuracy": number,\n'
+            '  "groundedness": number,\n'
+            '  "citation_score": number,\n'
+            '  "retrieval_score": number,\n'
+            '  "hallucination_score": number,\n'
+            '  "tool_success": number,\n'
+            '  "overall_score": number,\n'
+            '  "feedback": "...",\n'
+            '  "reasoning": "..."\n'
             "}\n"
         )
         return prompt
@@ -131,11 +172,11 @@ class JudgeService:
         # Try to clean markdown formatting if the model still outputs it
         text = text.strip()
         if text.startswith("```json"):
-            text = text[len("```json"):]
+            text = text[len("```json") :]
         if text.startswith("```"):
-            text = text[len("```"):]
+            text = text[len("```") :]
         if text.endswith("```"):
-            text = text[:-len("```")]
+            text = text[: -len("```")]
         text = text.strip()
 
         try:
@@ -149,52 +190,44 @@ class JudgeService:
         self,
         task_title: str,
         task_description: str,
-        chunks: List[str],
+        chunks: list[str],
         ground_truth: str | None,
         rubric: str | None,
-        generated_response: str
-    ) -> Dict[str, Any]:
+        generated_response: str,
+    ) -> dict[str, Any]:
         """
         Evaluates the generated response and returns a dictionary with scores and metadata.
         Retries once if parsing fails.
         """
         prompt = self._build_evaluation_prompt(
-            task_title, task_description, chunks, ground_truth, rubric, generated_response
+            task_title,
+            task_description,
+            chunks,
+            ground_truth,
+            rubric,
+            generated_response,
         )
 
+        result = await self.llm_service.generate_raw(prompt)
         try:
-            result = await self.llm_service.generate_raw(prompt)
-            raw_text = result.get("text", "")
-            logger.info(f"Raw Judge Output: {raw_text}")
-            judge_result = self._parse_json_result(raw_text)
-        except JudgeParsingException as e:
-            logger.warning(f"Judge output parsing failed. Retrying... Error: {str(e)}")
-            # Retry logic
-            retry_prompt = self._build_retry_prompt(result.get("text", ""), str(e))
-            try:
-                retry_result = await self.llm_service.generate_raw(retry_prompt)
-                raw_text = retry_result.get("text", "")
-                logger.info(f"Raw Judge Output (Retry): {raw_text}")
-                judge_result = self._parse_json_result(raw_text)
-                # Combine token usage from both calls if needed, but we can just use the retry's metadata for simplicity,
-                # or manually add them up. We will just append the total tokens.
-                result["total_tokens"] = result.get("total_tokens", 0) + retry_result.get("total_tokens", 0)
-                result["latency_ms"] = result.get("latency_ms", 0) + retry_result.get("latency_ms", 0)
-            except JudgeParsingException as e2:
-                raise JudgeParsingException(f"Failed to parse Judge output after retry. Original Error: {str(e)}. Retry Error: {str(e2)}")
-        except Exception as ex:
-            raise Exception(f"Unexpected error during judge evaluation: {str(ex)}")
-
-        # Convert JudgeResult to dictionary and merge with LLM metadata
-        scores = judge_result.model_dump()
-        
-        # Include the provider metadata
+            scores = self._parse_json_result(result["text"])
+        except JudgeParsingException:
+            repair = self._build_retry_prompt(
+                result["text"], json.dumps(JudgeResult.model_json_schema())
+            )
+            second = await self.llm_service.generate_raw(repair)
+            scores = self._parse_json_result(second["text"])
+            for key in (
+                "prompt_tokens",
+                "completion_tokens",
+                "total_tokens",
+                "latency_ms",
+                "estimated_cost",
+            ):
+                a, b = result.get(key), second.get(key)
+                result[key] = None if a is None or b is None else a + b
+            result["repairs"] = 1
         return {
-            **scores,
-            "provider": result.get("provider"),
-            "model": result.get("model"),
-            "latency_ms": result.get("latency_ms"),
-            "prompt_tokens": result.get("prompt_tokens"),
-            "completion_tokens": result.get("completion_tokens"),
-            "total_tokens": result.get("total_tokens")
+            **{k: v for k, v in result.items() if k != "text"},
+            **scores.model_dump(),
         }

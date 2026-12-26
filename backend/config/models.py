@@ -46,6 +46,7 @@ MODEL_REGISTRY: dict[str, ModelInfo] = {
         "enabled": True,
     },
     "cohere/north-mini-code:free": {
+        "display_name":"North Mini Code",
         "provider": "openrouter",
         "supports_judge": True,
         "enabled": True,

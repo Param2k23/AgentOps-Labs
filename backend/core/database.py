@@ -29,12 +29,12 @@ _settings = get_settings()
 # which matters during long idle periods in local development.
 if _settings.database_url.startswith("sqlite"):
     engine_kwargs = {
-        "echo": _settings.app_env == "development",
+        "echo": False, "hide_parameters": True,
         "poolclass": NullPool,
     }
 else:
     engine_kwargs = {
-        "echo": _settings.app_env == "development",
+        "echo": False, "hide_parameters": True,
         "pool_pre_ping": True,
         "pool_size": 20,
         "max_overflow": 40,

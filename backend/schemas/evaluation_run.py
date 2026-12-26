@@ -75,6 +75,8 @@ class EvaluationRunResponse(BaseModel):
     completion_tokens: Optional[int]
     total_tokens: Optional[int]
 
+    trace: list[dict] | None = None
+    estimated_cost: float | None = None
     started_at: Optional[datetime]
     completed_at: Optional[datetime]
     created_at: datetime

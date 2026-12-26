@@ -120,7 +120,9 @@ async def test_delete_evaluation_run(async_client: AsyncClient, sample_world: Wo
     assert get_response.status_code == 404
 
 @pytest.mark.asyncio
-async def test_execute_evaluation_run(async_client: AsyncClient, sample_world: World, sample_task: Task):
+async def test_execute_evaluation_run(async_client: AsyncClient, sample_world: World, sample_task: Task,db_session,model_calls):
+    from repositories.prompt_template import PromptTemplateRepository
+    await PromptTemplateRepository(db_session).create("Default","{{task_title}}",is_default=True)
     create_response = await async_client.post(
         "/api/v1/evaluation-runs",
         json={

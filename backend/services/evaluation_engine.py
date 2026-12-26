@@ -1,18 +1,27 @@
-import random
-from datetime import datetime, timezone
+import asyncio
+from datetime import UTC, datetime
+from time import perf_counter
 from uuid import UUID
 
-from core.exceptions import NotFoundException, BadRequestException
-from models.evaluation_run import EvaluationRun
+from langgraph.graph import END, START, StateGraph
+
+from core.exceptions import BadRequestException, NotFoundException
+from execution.state import RunState
 from repositories.evaluation_run import EvaluationRunRepository
+from repositories.prompt_template import PromptTemplateRepository
 from repositories.task import TaskRepository
 from schemas.evaluation_run import EvaluationRunResponse
-
-from services.retrieval import RetrievalService
-from services.llm import LLMService
-from services.judge import JudgeService, JudgeParsingException
+from services.judge import JudgeService
+from services.llm import (
+    LLMAuthException,
+    LLMProviderException,
+    LLMRateLimitException,
+    LLMService,
+    LLMTimeoutException,
+)
 from services.prompt_builder import PromptBuilder
-from repositories.prompt_template import PromptTemplateRepository
+from services.retrieval import RetrievalService
+
 
 class EvaluationEngineService:
     """Service responsible for executing EvaluationRuns."""
@@ -33,161 +42,225 @@ class EvaluationEngineService:
         self.llm_service = llm_service
         self.judge_service = judge_service
 
-    async def execute_run(self, eval_run_id: UUID) -> EvaluationRunResponse:
-        """Executes the evaluation run and returns the updated run."""
-        
-        # 1. Load EvaluationRun
-        eval_run_model = await self.evaluation_run_repository.get(eval_run_id)
-        if not eval_run_model:
+        graph = StateGraph(RunState)
+        stages = [
+            self.load,
+            self.context,
+            self.retrieve,
+            self.select_template,
+            self.build,
+            self.generate,
+            self.judge,
+        ]
+        graph.add_edge(START, "load")
+        for stage, following in zip(stages, stages[1:] + [self.persist], strict=True):
+            name = stage.__name__
+            graph.add_node(name, self.traced(stage))
+            graph.add_conditional_edges(
+                name,
+                self.route,
+                {"next": following.__name__, "retry": name, "failed": "fail"},
+            )
+        graph.add_node("persist", self.traced(self.persist))
+        graph.add_node("fail", self.fail)
+        graph.add_conditional_edges(
+            "persist", self.route, {"next": END, "failed": "fail"}
+        )
+        graph.add_edge("fail", END)
+        self.graph = graph.compile()
+
+    @staticmethod
+    def route(state: RunState) -> str:
+        return (
+            "failed"
+            if state.get("failure")
+            else "retry"
+            if state.get("retry")
+            else "next"
+        )
+
+    def traced(self, stage):
+        async def invoke(state: RunState):
+            start = perf_counter()
+            name = stage.__name__
+            event = {
+                "stage": name,
+                "started_at": datetime.now(UTC).isoformat(),
+                "retry": int(state.get("retry", False)),
+            }
+            try:
+                if event["retry"]:
+                    await asyncio.sleep(1)
+                updates = await stage(state)
+                if "chunks" in updates:
+                    event["chunks"] = len(updates["chunks"])
+                for key in ("answer", "scores"):
+                    if key in updates:
+                        data = updates[key]
+                        event.update(
+                            {
+                                k: data.get(k)
+                                for k in (
+                                    "provider",
+                                    "model",
+                                    "prompt_tokens",
+                                    "completion_tokens",
+                                    "estimated_cost",
+                                    "overall_score",
+                                    "repairs",
+                                )
+                            }
+                        )
+            except Exception as exc:
+                if name == "load":
+                    raise
+                status = {
+                    LLMRateLimitException: "rate_limited",
+                    LLMTimeoutException: "timeout",
+                    LLMProviderException: "provider_error",
+                    LLMAuthException: "invalid_api_key",
+                }.get(type(exc), "failed")
+                event["error"] = status
+                if (
+                    name == "generate"
+                    and status == "rate_limited"
+                    and not event["retry"]
+                ):
+                    updates = {"retry": True}
+                else:
+                    updates = {"failure": status, "failed_stage": name}
+            event.update(
+                duration_ms=round((perf_counter() - start) * 1000, 2),
+                completed_at=datetime.now(UTC).isoformat(),
+            )
+            return {"retry": False, **updates, "events": [*state["events"], event]}
+
+        return invoke
+
+    async def load(self, s: RunState):
+        repo = self.evaluation_run_repository
+        run = await repo.get(s["run_id"])
+        if run is None:
             raise NotFoundException(detail="Evaluation run not found.")
-            
-        if eval_run_model.status != "pending":
-            raise BadRequestException(detail=f"Evaluation run is already in status: {eval_run_model.status}")
+        if not await repo.claim(run.id):
+            raise BadRequestException(detail="Run already claimed.")
+        return {"run": run}
 
-        # Update status to running
-        eval_run_model = await self.evaluation_run_repository.update(
-            eval_run_model,
-            status="running",
-            started_at=datetime.now(timezone.utc)
-        )
+    async def context(self, s: RunState):
+        task = await self.task_repository.get(s["run"].task_id)
+        if not task or task.world_id != s["run"].world_id:
+            raise ValueError
+        return {"task": task}
 
-        # 2. Load Task and Document
-        task = await self.task_repository.get(eval_run_model.task_id)
-        if not task:
-            await self.evaluation_run_repository.update(eval_run_model, status="failed", feedback="Task not found")
-            raise NotFoundException(detail="Task not found.")
-            
-        # Retrieve chunks for context
-        try:
-            top_chunks = await self.retrieval_service.retrieve_chunks(task.id, top_k=3)
-            chunk_texts = [item["chunk"].text for item in top_chunks]
-        except Exception:
-            chunk_texts = []
+    async def retrieve(self, s: RunState):
+        hits = await self.retrieval_service.retrieve_chunks(s["task"].id, top_k=3)
+        return {"chunks": [hit["chunk"].text for hit in hits]}
 
-        # Load Prompt Template
-        if eval_run_model.prompt_template_id:
-            prompt_template = await self.prompt_template_repository.get(eval_run_model.prompt_template_id)
-        else:
-            prompt_template = await self.prompt_template_repository.get_default()
+    async def select_template(self, s: RunState):
+        repo = self.prompt_template_repository
+        key = s["run"].prompt_template_id
+        template = await repo.get(key) if key else await repo.get_default()
+        if not template:
+            raise ValueError
+        return {"template": template}
 
-        if not prompt_template:
-            await self.evaluation_run_repository.update(eval_run_model, status="failed", feedback="Prompt template not found")
-            raise NotFoundException(detail="Prompt template not found.")
-
-        # Build prompt
+    async def build(self, s: RunState):
+        task = s["task"]
         prompt = PromptBuilder.build(
-            template=prompt_template,
-            task_title=task.title or "Untitled Task",
-            task_description=task.description or "",
-            chunks=chunk_texts
+            s["template"],
+            task.title or "Untitled Task",
+            task.description or "",
+            s["chunks"],
         )
+        await self.evaluation_run_repository.session.commit()
+        return {"prompt": prompt}
 
-        try:
-            llm_result = await self.llm_service.generate_response(
-                prompt=prompt,
-                model=eval_run_model.model_name
+    async def generate(self, s: RunState):
+        return {
+            "answer": await self.llm_service.generate_response(
+                prompt=s["prompt"], model=s["run"].model_name
             )
-            generated_response = llm_result.get("text", "")
-            provider = llm_result.get("provider")
-            model = llm_result.get("model")
-            latency_ms = llm_result.get("latency_ms")
-            prompt_tokens = llm_result.get("prompt_tokens", 0)
-            completion_tokens = llm_result.get("completion_tokens", 0)
-            total_tokens = llm_result.get("total_tokens", 0)
-        except Exception as e:
-            from services.llm import LLMRateLimitException, LLMTimeoutException, LLMProviderException, LLMAuthException
-            if isinstance(e, LLMRateLimitException):
-                status = "rate_limited"
-            elif isinstance(e, LLMTimeoutException):
-                status = "timeout"
-            elif isinstance(e, LLMProviderException):
-                status = "provider_error"
-            elif isinstance(e, LLMAuthException):
-                status = "invalid_api_key"
-            else:
-                status = "failed"
-                
-            error_message = str(e)
-            
-            # Handle LLM failure gracefully
-            await self.evaluation_run_repository.update(
-                eval_run_model,
-                status=status,
-                error_message=error_message,
-                feedback=f"LLM Generation Failed: {error_message}",
-                completed_at=datetime.now(timezone.utc)
-            )
-            return EvaluationRunResponse.model_validate(eval_run_model)
+        }
 
-        # 4. Evaluate the response against task's expected_output/rubric (LLM-as-a-judge)
-        try:
-            judge_result = await self.judge_service.evaluate(
-                task_title=task.title or "Untitled Task",
+    async def judge(self, s: RunState):
+        task = s["task"]
+        return {
+            "scores": await self.judge_service.evaluate(
+                task_title=task.title,
                 task_description=task.description or "",
-                chunks=chunk_texts,
+                chunks=s["chunks"],
                 ground_truth=task.ground_truth,
                 rubric=task.rubric,
-                generated_response=generated_response
+                generated_response=s["answer"]["text"],
             )
-            accuracy = judge_result.get("accuracy", 0.0)
-            groundedness = judge_result.get("groundedness", 0.0)
-            citation_score = judge_result.get("citation_score", 0.0)
-            retrieval_score = judge_result.get("retrieval_score", 0.0)
-            hallucination_score = judge_result.get("hallucination_score", 0.0)
-            overall_score = judge_result.get("overall_score", 0.0)
-            feedback = judge_result.get("feedback", "No feedback provided.")
-            
-            # Combine token usage from both generator and judge
-            prompt_tokens += judge_result.get("prompt_tokens", 0)
-            completion_tokens += judge_result.get("completion_tokens", 0)
-            total_tokens += judge_result.get("total_tokens", 0)
-            
-            # Use judge's model for final attribution if desired, or keep generator's model.
-            # We'll stick to generator's model, but update the total tokens.
-            latency_ms += judge_result.get("latency_ms", 0)
-            
-        except JudgeParsingException as e:
-            await self.evaluation_run_repository.update(
-                eval_run_model,
-                status="failed",
-                error_message=str(e),
-                feedback=f"Judge Evaluation Failed: {str(e)}",
-                completed_at=datetime.now(timezone.utc)
-            )
-            return EvaluationRunResponse.model_validate(eval_run_model)
-        except Exception as e:
-            await self.evaluation_run_repository.update(
-                eval_run_model,
-                status="failed",
-                error_message=str(e),
-                feedback=f"Judge Unexpected Error: {str(e)}",
-                completed_at=datetime.now(timezone.utc)
-            )
-            return EvaluationRunResponse.model_validate(eval_run_model)
+        }
 
-        # Tool success is not part of the standard metrics schema for now, keep default or 100
-        tool_success = 100.0
-
-        # 5. Update EvaluationRun
-        eval_run_model = await self.evaluation_run_repository.update(
-            eval_run_model,
+    async def persist(self, s: RunState):
+        a, b = s["answer"], s["scores"]
+        metrics = {
+            key: b.get(key)
+            for key in (
+                "accuracy",
+                "groundedness",
+                "citation_score",
+                "retrieval_score",
+                "hallucination_score",
+                "overall_score",
+                "feedback",
+                "tool_success",
+            )
+        }
+        for key in (
+            "latency_ms",
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+            "estimated_cost",
+        ):
+            metrics[key] = (
+                None if a.get(key) is None or b.get(key) is None else a[key] + b[key]
+            )
+        await self.evaluation_run_repository.update(
+            s["run"],
             status="completed",
-            completed_at=datetime.now(timezone.utc),
-            response=generated_response,
-            accuracy=accuracy,
-            groundedness=groundedness,
-            citation_score=citation_score,
-            retrieval_score=retrieval_score,
-            hallucination_score=hallucination_score,
-            tool_success=tool_success,
-            overall_score=overall_score,
-            feedback=feedback,
-            provider=provider,
-            model_name=model,
-            latency_ms=latency_ms,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            total_tokens=total_tokens
+            completed_at=datetime.now(UTC),
+            trace=s["events"],
+            response=a["text"],
+            model_name=a["model"],
+            provider=a["provider"],
+            prompt_template_id=s["template"].id,
+            **metrics,
         )
+        return {}
 
-        return EvaluationRunResponse.model_validate(eval_run_model)
+    async def fail(self, s: RunState):
+        repo = self.evaluation_run_repository
+        await repo.session.rollback()
+        run = await repo.get(s["run_id"])
+        stage = s["failed_stage"]
+        label = {
+            "generate": "LLM Generation Failed",
+            "judge": "Judge Evaluation Failed",
+        }.get(stage, f"{stage} failed")
+        answer = s.get("answer", {})
+        await repo.update(
+            run,
+            provider=answer.get("provider"),
+            response=answer.get("text"),
+            prompt_tokens=answer.get("prompt_tokens"),
+            completion_tokens=answer.get("completion_tokens"),
+            total_tokens=answer.get("total_tokens"),
+            latency_ms=answer.get("latency_ms"),
+            status=s["failure"],
+            completed_at=datetime.now(UTC),
+            trace=s["events"],
+            error_message=label,
+            feedback=label,
+        )
+        return {}
+
+    async def execute_run(self, eval_run_id: UUID) -> EvaluationRunResponse:
+        await self.graph.ainvoke({"run_id": eval_run_id, "events": []})
+        return EvaluationRunResponse.model_validate(
+            await self.evaluation_run_repository.get(eval_run_id)
+        )

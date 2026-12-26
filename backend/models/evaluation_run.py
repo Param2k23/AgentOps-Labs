@@ -15,7 +15,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, Text, Integer
+from sqlalchemy import JSON, Float, DateTime, ForeignKey, Index, Numeric, String, Text, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import BaseModel
@@ -49,6 +49,8 @@ class EvaluationRun(BaseModel):
         Index("ix_evaluation_runs_task_model", "task_id", "model_name"),
     )
 
+    trace: Mapped[list[dict] | None] = mapped_column(JSON)
+    estimated_cost: Mapped[float | None] = mapped_column(Float)
     task_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("tasks.id", ondelete="CASCADE"),
         nullable=False,
@@ -113,7 +115,7 @@ class EvaluationRun(BaseModel):
     hallucination_score: Mapped[Optional[float]] = mapped_column(
         Numeric(5, 2),
         nullable=True,
-        doc="Hallucination rate (lower is better; 0 = no hallucination).",
+        doc="Absence of hallucinations (100 is best).",
     )
     tool_success: Mapped[Optional[float]] = mapped_column(
         Numeric(5, 2),
