@@ -45,3 +45,4 @@ docker-compose.override.yml
 backend/storage/uploads/*
 !backend/storage/uploads/.gitkeep
 *.tsbuildinfo
+backend/benchmark_results/

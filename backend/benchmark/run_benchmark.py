@@ -52,7 +52,8 @@ async def main():
         
     print("\n========================================")
     print("  Benchmark Suite Completed Successfully!")
-    print("  Check BENCHMARK.md and generated charts.")
+    from .config import OUTPUT_DIR
+    print(f"Reports saved to {OUTPUT_DIR}")
     print("========================================")
 
 if __name__ == "__main__":
