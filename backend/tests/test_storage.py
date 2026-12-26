@@ -23,6 +23,7 @@ async def check_cache(monkeypatch, url):
     doc.world_id = uuid4()
     await query_vector(encoder, doc, "q")
     assert encoder.generate_embedding.call_count == 3
+    return encoder, doc
 
 
 async def test_cache(monkeypatch):
@@ -53,7 +54,16 @@ async def test_cache_failure(monkeypatch):
 async def test_redis(monkeypatch):
     if not os.getenv("TEST_REDIS_URL"):
         pytest.skip("Needs isolated Redis")
-    await check_cache(monkeypatch, os.environ["TEST_REDIS_URL"])
+    import asyncio
+
+    encoder, doc = await check_cache(monkeypatch, os.environ["TEST_REDIS_URL"])
+    monkeypatch.setattr(get_settings(), "cache_ttl", 2)
+    await query_vector(encoder, doc, "short-lived")
+    await query_vector(encoder, doc, "short-lived")
+    assert encoder.generate_embedding.call_count == 4
+    await asyncio.sleep(2.1)
+    await query_vector(encoder, doc, "short-lived")
+    assert encoder.generate_embedding.call_count == 5
 
 
 @pytest.mark.parametrize("dialect", ["sqlite", "postgresql"])
