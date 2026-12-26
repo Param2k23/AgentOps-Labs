@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Loader2, ServerCrash, ArrowLeft, BarChart3, Clock, Cpu, Hash } from "lucide-react";
@@ -53,7 +54,7 @@ export default function EvaluationRunDetailsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/evaluation-runs/${id}`);
+      const res = await fetch(`${apiBase}/evaluation-runs/${id}`);
       if (!res.ok) {
         throw new Error("Failed to fetch evaluation run details");
       }

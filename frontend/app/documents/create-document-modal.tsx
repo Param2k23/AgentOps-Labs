@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -64,7 +65,7 @@ export function CreateDocumentModal({ onSuccess }: { onSuccess: () => void }) {
   useEffect(() => {
     if (open) {
       // Fetch worlds when modal opens
-      fetch("http://localhost:8000/api/v1/worlds")
+      fetch(`${apiBase}/worlds`)
         .then((res) => res.json())
         .then((data) => setWorlds(data))
         .catch(() => {
@@ -80,7 +81,7 @@ export function CreateDocumentModal({ onSuccess }: { onSuccess: () => void }) {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      const response = await fetch("http://localhost:8000/api/v1/documents", {
+      const response = await fetch(`${apiBase}/documents`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

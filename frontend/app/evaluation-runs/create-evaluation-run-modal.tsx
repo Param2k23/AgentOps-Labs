@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -60,7 +61,7 @@ export function CreateEvaluationRunModal({ onSuccess }: { onSuccess: () => void 
 
   useEffect(() => {
     if (open) {
-      fetch("http://localhost:8000/api/v1/tasks")
+      fetch(`${apiBase}/tasks`)
         .then((res) => res.json())
         .then((data) => setTasks(data))
         .catch(() => {
@@ -86,7 +87,7 @@ export function CreateEvaluationRunModal({ onSuccess }: { onSuccess: () => void 
         world_id: selectedTask.world_id,
       };
 
-      const response = await fetch("http://localhost:8000/api/v1/evaluation-runs", {
+      const response = await fetch(`${apiBase}/evaluation-runs`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, ServerCrash, Trash2, ListTodo } from "lucide-react";
@@ -39,7 +40,7 @@ export default function TasksPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("http://localhost:8000/api/v1/tasks");
+      const res = await fetch(`${apiBase}/tasks`);
       if (!res.ok) {
         throw new Error("Failed to fetch tasks");
       }
@@ -62,7 +63,7 @@ export default function TasksPage() {
 
   const deleteTask = async (id: string) => {
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/tasks/${id}`, {
+      const res = await fetch(`${apiBase}/tasks/${id}`, {
         method: "DELETE",
       });
       if (!res.ok) {

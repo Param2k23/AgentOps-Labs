@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Loader2, Edit2, Check, X } from "lucide-react";
@@ -63,7 +64,7 @@ export function EditTaskForm({ task, onUpdate }: EditTaskFormProps) {
         metadata: parsedMetadata,
       };
 
-      const res = await fetch(`http://localhost:8000/api/v1/tasks/${task.id}`, {
+      const res = await fetch(`${apiBase}/tasks/${task.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

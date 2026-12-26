@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -65,7 +66,7 @@ export function CreateTaskModal({ onSuccess }: { onSuccess: () => void }) {
   useEffect(() => {
     if (open) {
       // Fetch documents when modal opens
-      fetch("http://localhost:8000/api/v1/documents")
+      fetch(`${apiBase}/documents`)
         .then((res) => res.json())
         .then((data) => setDocuments(data))
         .catch(() => {
@@ -91,7 +92,7 @@ export function CreateTaskModal({ onSuccess }: { onSuccess: () => void }) {
         world_id: selectedDocument.world_id, // We need to send world_id too as per schema
       };
 
-      const response = await fetch("http://localhost:8000/api/v1/tasks", {
+      const response = await fetch(`${apiBase}/tasks`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

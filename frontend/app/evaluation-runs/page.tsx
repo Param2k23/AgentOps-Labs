@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, ServerCrash, Trash2, Activity } from "lucide-react";
@@ -38,7 +39,7 @@ export default function EvaluationRunsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("http://localhost:8000/api/v1/evaluation-runs");
+      const res = await fetch(`${apiBase}/evaluation-runs`);
       if (!res.ok) {
         throw new Error("Failed to fetch evaluation runs");
       }
@@ -61,7 +62,7 @@ export default function EvaluationRunsPage() {
 
   const deleteRun = async (id: string) => {
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/evaluation-runs/${id}`, {
+      const res = await fetch(`${apiBase}/evaluation-runs/${id}`, {
         method: "DELETE",
       });
       if (!res.ok) {

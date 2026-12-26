@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState, useRef } from "react";
 import { Loader2, UploadCloud } from "lucide-react";
 
@@ -39,7 +40,7 @@ export function UploadDocumentModal({ onSuccess }: { onSuccess: () => void }) {
 
   useEffect(() => {
     if (open) {
-      fetch("http://localhost:8000/api/v1/worlds")
+      fetch(`${apiBase}/worlds`)
         .then((res) => res.json())
         .then((data) => setWorlds(data))
         .catch(() => {
@@ -109,7 +110,7 @@ export function UploadDocumentModal({ onSuccess }: { onSuccess: () => void }) {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch(`http://localhost:8000/api/v1/documents/worlds/${selectedWorldId}/upload`, {
+      const response = await fetch(`${apiBase}/documents/worlds/${selectedWorldId}/upload`, {
         method: "POST",
         body: formData,
       });

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useState, useEffect } from "react";
 import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -58,7 +59,7 @@ export function RunEvaluationModal({ task, onSuccess }: RunEvaluationModalProps)
 
   const fetchModels = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/v1/models");
+      const res = await fetch(`${apiBase}/models`);
       if (res.ok) {
         const data = await res.json();
         setModels(data);
@@ -73,7 +74,7 @@ export function RunEvaluationModal({ task, onSuccess }: RunEvaluationModalProps)
 
   const fetchTemplates = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/v1/prompt-templates");
+      const res = await fetch(`${apiBase}/prompt-templates`);
       if (res.ok) {
         const data = await res.json();
         setTemplates(data);
@@ -105,7 +106,7 @@ export function RunEvaluationModal({ task, onSuccess }: RunEvaluationModalProps)
     
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:8000/api/v1/experiments", {
+      const res = await fetch(`${apiBase}/experiments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

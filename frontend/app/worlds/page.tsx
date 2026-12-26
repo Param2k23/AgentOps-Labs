@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Loader2, ServerCrash, Trash2, Globe } from "lucide-react";
 import { CreateWorldModal } from "./create-world-modal";
@@ -33,7 +34,7 @@ export default function WorldsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("http://localhost:8000/api/v1/worlds");
+      const res = await fetch(`${apiBase}/worlds`);
       if (!res.ok) {
         throw new Error("Failed to fetch worlds");
       }
@@ -56,7 +57,7 @@ export default function WorldsPage() {
 
   const deleteWorld = async (id: string) => {
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/worlds/${id}`, {
+      const res = await fetch(`${apiBase}/worlds/${id}`, {
         method: "DELETE",
       });
       if (!res.ok) {

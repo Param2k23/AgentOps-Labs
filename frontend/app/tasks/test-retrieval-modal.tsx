@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useState } from "react";
 import { Search, Loader2 } from "lucide-react";
 import {
@@ -35,7 +36,7 @@ export function TestRetrievalModal({ taskId, taskTitle }: TestRetrievalModalProp
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/tasks/${taskId}/retrieval?top_k=3`);
+      const res = await fetch(`${apiBase}/tasks/${taskId}/retrieval?top_k=3`);
       if (!res.ok) {
         throw new Error("Failed to fetch retrieval chunks. Make sure the document has chunks rebuilt.");
       }

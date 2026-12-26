@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
@@ -47,7 +48,7 @@ export function PromptEditor({ templateId, duplicateId }: PromptEditorProps) {
   useEffect(() => {
     const fetchTemplate = async (id: string) => {
       try {
-        const res = await fetch(`http://localhost:8000/api/v1/prompt-templates/${id}`);
+        const res = await fetch(`${apiBase}/prompt-templates/${id}`);
         if (!res.ok) throw new Error("Failed to load prompt template");
         const data = await res.json();
 
@@ -78,7 +79,7 @@ export function PromptEditor({ templateId, duplicateId }: PromptEditorProps) {
     }
   }, [templateId, duplicateId, isDuplicating]);
 
-  const handleChange = (field: keyof PromptTemplate, value: any) => {
+  const handleChange = (field: keyof PromptTemplate, value: PromptTemplate[keyof PromptTemplate]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -112,8 +113,8 @@ export function PromptEditor({ templateId, duplicateId }: PromptEditorProps) {
 
     try {
       const url = isEditing
-        ? `http://localhost:8000/api/v1/prompt-templates/${templateId}`
-        : `http://localhost:8000/api/v1/prompt-templates`;
+        ? `${apiBase}/prompt-templates/${templateId}`
+        : `${apiBase}/prompt-templates`;
 
       const method = isEditing ? "PUT" : "POST";
 

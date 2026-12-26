@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, ServerCrash } from "lucide-react";
@@ -28,7 +29,7 @@ export default function ExperimentDashboardPage() {
   const fetchExperiment = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/experiments/${id}/compare`);
+      const res = await fetch(`${apiBase}/experiments/${id}/compare`);
       if (!res.ok) {
         throw new Error("Failed to fetch experiment details");
       }

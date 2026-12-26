@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Loader2, ServerCrash, PlaySquare, ArrowLeft } from "lucide-react";
@@ -56,7 +57,7 @@ export default function TaskDetailsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const taskRes = await fetch(`http://localhost:8000/api/v1/tasks/${id}`);
+      const taskRes = await fetch(`${apiBase}/tasks/${id}`);
       if (!taskRes.ok) {
         throw new Error("Failed to fetch task details");
       }
@@ -64,7 +65,7 @@ export default function TaskDetailsPage() {
       setTask(taskData);
 
       // In a real app we'd filter runs by task_id in the API, but for now we fetch all and filter
-      const runsRes = await fetch("http://localhost:8000/api/v1/evaluation-runs");
+      const runsRes = await fetch(`${apiBase}/evaluation-runs`);
       if (runsRes.ok) {
         const allRuns = await runsRes.json();
         setRuns(allRuns.filter((r: EvaluationRun) => r.task_id === id));

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
@@ -26,7 +27,7 @@ export default function PromptTemplatesPage() {
 
   const fetchTemplates = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/v1/prompt-templates");
+      const res = await fetch(`${apiBase}/prompt-templates`);
       if (!res.ok) throw new Error("Failed to fetch prompt templates");
       const data = await res.json();
       setTemplates(data);
@@ -45,12 +46,12 @@ export default function PromptTemplatesPage() {
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this prompt template?")) return;
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/prompt-templates/${id}`, {
+      const res = await fetch(`${apiBase}/prompt-templates/${id}`, {
         method: "DELETE",
       });
       if (!res.ok) throw new Error("Failed to delete template");
       fetchTemplates();
-    } catch (err) {
+    } catch {
       alert("Error deleting template");
     }
   };

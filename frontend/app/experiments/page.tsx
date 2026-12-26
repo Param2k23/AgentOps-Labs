@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
@@ -35,7 +36,7 @@ export default function ExperimentsPage() {
 
   const fetchExperiments = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/v1/experiments");
+      const res = await fetch(`${apiBase}/experiments`);
       if (!res.ok) {
         throw new Error("Failed to fetch experiments");
       }

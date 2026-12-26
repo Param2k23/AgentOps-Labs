@@ -1,5 +1,6 @@
 "use client";
 
+import { apiBase } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Loader2, ServerCrash, Trash2, FileText } from "lucide-react";
 import { UploadDocumentModal } from "./upload-document-modal";
@@ -35,7 +36,7 @@ export default function DocumentsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch("http://localhost:8000/api/v1/documents");
+      const res = await fetch(`${apiBase}/documents`);
       if (!res.ok) {
         throw new Error("Failed to fetch documents");
       }
@@ -58,7 +59,7 @@ export default function DocumentsPage() {
 
   const deleteDocument = async (id: string) => {
     try {
-      const res = await fetch(`http://localhost:8000/api/v1/documents/${id}`, {
+      const res = await fetch(`${apiBase}/documents/${id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
