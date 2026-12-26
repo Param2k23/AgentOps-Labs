@@ -12,16 +12,12 @@ import uuid
 from datetime import datetime
 
 import pytest
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models import Document, EvaluationRun, Task, World
 from schemas import (
-    DocumentCreate,
     DocumentResponse,
-    EvaluationRunCreate,
     EvaluationRunResponse,
-    TaskCreate,
     TaskResponse,
     WorldCreate,
     WorldResponse,

@@ -1,8 +1,7 @@
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 from services.llm import LLMService, GeminiProvider, LLMException
-from core.exceptions import BadRequestException
 
 @pytest.fixture
 def mock_provider():

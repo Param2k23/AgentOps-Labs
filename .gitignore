@@ -37,6 +37,10 @@ build/
 # Database
 *.db
 *.sqlite3
+*.sqlite
+*.db-*
+*.sqlite*-wal
+*.sqlite*-shm
 
 # Docker
 docker-compose.override.yml

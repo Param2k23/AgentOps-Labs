@@ -1,5 +1,4 @@
 import asyncio
-import os
 from .config import DATASET_DIR, DOCUMENT_CATEGORIES, DOCUMENT_SIZES, DOCUMENTS_PER_CATEGORY
 from api.dependencies import get_llm_service
 

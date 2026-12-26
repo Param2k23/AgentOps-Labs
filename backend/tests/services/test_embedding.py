@@ -1,6 +1,5 @@
 import pytest
 from services.embedding import EmbeddingService
-import numpy as np
 
 def test_embedding_service_initialization():
     service = EmbeddingService(model_name="all-MiniLM-L6-v2")

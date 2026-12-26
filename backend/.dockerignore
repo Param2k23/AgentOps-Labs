@@ -1,6 +1,12 @@
 .env*
 .venv
 *.db
+*.db-*
+*.sqlite*
+*.log
+benchmark_results
+htmlcov
+.coverage
 storage
 **/__pycache__
 .*_cache
