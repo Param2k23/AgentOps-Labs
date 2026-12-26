@@ -84,7 +84,7 @@ def upgrade() -> None:
             VALUES (:id, :name, :desc, :sys_prompt, :user_prompt, :version, :is_default, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             """
         ).bindparams(
-            id=uuid.uuid4().hex,
+            sa.bindparam("id", value=uuid.uuid4(), type_=sa.Uuid()),
             name="Default RAG Prompt",
             desc="The standard prompt for RAG tasks.",
             sys_prompt="You are an enterprise AI assistant.",

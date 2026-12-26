@@ -80,6 +80,8 @@ def model_calls(monkeypatch):
 @pytest_asyncio.fixture(scope="function")
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
     """Provides an isolated async SQLite database session for each test function."""
+    import models  # noqa: F401 - register tables even when running one test module
+
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         echo=False,
