@@ -18,7 +18,21 @@ Plan in dependency order
 
 Standalone tsc passed. Pytest collected 48 with 40 passed, 5 failed (execute, two embeddings, two LLM signatures), 3 engine fixture errors.
 
-## Verification after revision
+## Live storage verification after 93c8a03
+
+Docker Desktop Engine 29.6.2 ran PostgreSQL 16.16 with pgvector 1.0.0 and Redis 7.4.12 under the separate agentverify93 project. Only loopback ports and fresh verification data were used. No existing volume was reused.
+
+The first fresh asyncpg upgrade failed at de47af914a0d. Its prompt seed passed a VARCHAR to a UUID column. Binding a UUID through SQLAlchemy fixed the upgrade through chunk_vectors. Databases already past that revision do not replay the seed.
+
+A second database started at de47af914a0d. It contained parallel, orthogonal and opposite vectors plus a short array, SQL null, zero vector, other model, JSON null and nonnumeric array. After upgrade all nine original JSON values matched their snapshots. Only the three compatible vectors were populated. Their cosine similarities were 1, 0 and -1. Downgrading to de47af914a0d preserved all nine originals and re-upgrading succeeded. The repository test also checked top two and an unrelated World.
+
+A separate Redis probe counted encoder calls. A miss followed by a hit encoded once. A two-second TTL expired, and the next lookup recomputed. Changing document, World or checksum caused independent misses. With the test container stopped, a connection refusal led to one successful local encoding. During concurrent Docker builds one live hit assertion instead saw two encodings. The short socket timeout and machine load are possible causes. No cache behavior or timeout was changed.
+
+Running the storage tests alone exposed an ordering dependency. SQLite metadata was empty until another module imported the models. The fixture now registers them before creating tables.
+
+The frontend Docker image built successfully in an isolated workspace builder. The backend image build stopped when the PyTorch download ended early. Container startup, health checks, the container smoke test and a clean full-suite rerun with live services were deferred. The earlier suite counts below describe 93c8a03.
+
+## Earlier verification at 93c8a03
 
 Python 3.12.11 and Poetry 2.4.1 installed the lock. Poetry check --lock passed with metadata deprecation warnings. Pytest collected 61, with 59 passed, zero failed and two skipped (isolated live PostgreSQL and Redis). The original embedding tests used cached real MiniLM weights offline. The end-to-end test used deterministic vectors and model calls. No live provider, browser session or paid benchmark was run.
 
