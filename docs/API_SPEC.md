@@ -1,3 +1,5 @@
+> Design reference. For current runtime behavior see the [capability matrix](application-capability-matrix.md), [setup](../README.md) and FastAPI /docs.
+
 # API Specification
 
 # Enterprise Agent Lab

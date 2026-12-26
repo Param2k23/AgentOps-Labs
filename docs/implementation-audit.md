@@ -17,3 +17,98 @@ Plan in dependency order
 4. Add derived PostgreSQL vectors with JSON retained, optional Redis query cache and isolated workflow tests. Keep background work process-local until durable delivery is designed.
 
 Standalone tsc passed. Pytest collected 48 with 40 passed, 5 failed (execute, two embeddings, two LLM signatures), 3 engine fixture errors.
+
+## Verification after revision
+
+Python 3.12.11 and Poetry 2.4.1 installed the lock. Poetry check --lock passed with metadata deprecation warnings. Pytest collected 61, with 59 passed, zero failed and two skipped (isolated live PostgreSQL and Redis). The original embedding tests used cached real MiniLM weights offline. The end-to-end test used deterministic vectors and model calls. No live provider, browser session or paid benchmark was run.
+
+Next typecheck, lint and build passed. The build generated 14 static pages. Two hook dependency warnings remain in the experiment detail and task run modal. Compose config passed. Docker Engine was unreachable and local postgres and redis server executables were unavailable. The database upgrade exposed a missing experiments table and experiment_id column in the original chain. Fresh SQLite upgrade and rollback passed after repair.
+
+Ruff still reports 536 findings across the backend, down from 718. Default strict mypy still stops on the duplicate config.settings module path. A diagnostic run using explicit package bases and skipped imports reported 350 errors in 62 files during implementation. This is not a directly comparable baseline. Review included repository inventory, dependency and import scans, targeted code and history inspection and test execution. It did not include a line-by-line review of every planning document, generated lock entry or binary artifact.
+
+## Changed files
+
+A means added, M modified and D removed from the Git index. The three PDF paths are grouped to avoid publishing upload identifiers. Their original files were verified on disk. Run git diff --name-status 6fe77cb HEAD for the exact local paths.
+
+- M  .gitignore
+- M  README.md
+- A  backend/.dockerignore
+- M  backend/Dockerfile
+- D  backend/agents/__init__.py
+- M  backend/alembic/versions/20260726_1422_6c61bde8544f_add_experiments_table_and_relations.py
+- A  backend/alembic/versions/chunk_vectors.py
+- A  backend/alembic/versions/run_trace.py
+- D  backend/analytics/__init__.py
+- M  backend/api/dependencies.py
+- M  backend/api/routes/documents.py
+- M  backend/api/routes/tasks.py
+- M  backend/benchmark/charts.py
+- M  backend/benchmark/config.py
+- M  backend/benchmark/metrics_collector.py
+- M  backend/benchmark/report_generator.py
+- M  backend/benchmark/run_benchmark.py
+- M  backend/config/models.py
+- M  backend/config/settings.py
+- M  backend/core/database.py
+- D  backend/evaluation/__init__.py
+- A  backend/execution/recover.py
+- A  backend/execution/state.py
+- D  backend/middleware/__init__.py
+- M  backend/models/document_chunk.py
+- M  backend/models/evaluation_run.py
+- M  backend/models/task.py
+- M  backend/poetry.lock
+- M  backend/pyproject.toml
+- M  backend/repositories/document_chunk.py
+- M  backend/repositories/evaluation_run.py
+- D  backend/retrieval/__init__.py
+- M  backend/schemas/evaluation_run.py
+- M  backend/services/document.py
+- M  backend/services/embedding.py
+- M  backend/services/evaluation_engine.py
+- M  backend/services/evaluation_run.py
+- M  backend/services/experiment.py
+- M  backend/services/extraction.py
+- M  backend/services/judge.py
+- M  backend/services/llm.py
+- A  backend/services/query_cache.py
+- M  backend/services/retrieval.py
+- M  backend/services/task.py
+- M  backend/tests/api/test_evaluation_runs.py
+- M  backend/tests/conftest.py
+- M  backend/tests/services/test_evaluation_engine.py
+- M  backend/tests/services/test_retrieval.py
+- A  backend/tests/test_migrations.py
+- A  backend/tests/test_pipeline.py
+- A  backend/tests/test_storage.py
+- D  backend/utils/__init__.py
+- D  backend/workers/__init__.py
+- M  docker-compose.yml
+- M  docs/API_SPEC.md
+- M  docs/ARCHITECTURE.md
+- M  docs/DATABASE.md
+- A  docs/application-capability-matrix.md
+- A  docs/engineering-walkthrough.md
+- A  docs/implementation-audit.md
+- A  frontend/.dockerignore
+- M  frontend/Dockerfile
+- M  frontend/app/documents/create-document-modal.tsx
+- M  frontend/app/documents/page.tsx
+- M  frontend/app/documents/upload-document-modal.tsx
+- M  frontend/app/evaluation-runs/[id]/page.tsx
+- M  frontend/app/evaluation-runs/create-evaluation-run-modal.tsx
+- M  frontend/app/evaluation-runs/page.tsx
+- M  frontend/app/experiments/[id]/page.tsx
+- M  frontend/app/experiments/page.tsx
+- M  frontend/app/prompt-templates/page.tsx
+- M  frontend/app/tasks/[id]/edit-task-form.tsx
+- M  frontend/app/tasks/[id]/page.tsx
+- M  frontend/app/tasks/[id]/run-evaluation-modal.tsx
+- M  frontend/app/tasks/create-task-modal.tsx
+- M  frontend/app/tasks/page.tsx
+- M  frontend/app/tasks/test-retrieval-modal.tsx
+- M  frontend/app/worlds/create-world-modal.tsx
+- M  frontend/app/worlds/page.tsx
+- M  frontend/components/prompt-templates/PromptEditor.tsx
+- A  frontend/lib/api.ts
+- D  backend/storage/uploads/*.pdf (three index entries only)
